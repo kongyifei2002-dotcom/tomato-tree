@@ -58,6 +58,12 @@ input{min-height:44px;border-radius:12px;border:1px solid var(--line);background
 .treeBox{display:flex;flex-direction:column;gap:12px}
 #tree{width:100%;height:auto;display:block;aspect-ratio:4/3}
 #tree .drop{opacity:0}
+#toast{background:var(--leaf);color:#fff;border-radius:12px;padding:10px 14px;font-weight:700}
+.dexBox summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+#dex{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px;padding-top:6px}
+.dx{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border:1px solid var(--line);border-radius:12px;font-size:13px;text-align:center}
+.dx svg{width:44px;height:48px}
+.dx.lock{color:var(--mute)}
 #tree.rain .drop{animation:fall 1.1s linear infinite}
 @keyframes fall{0%{opacity:0;transform:translateY(-10px)}15%{opacity:.85}100%{opacity:0;transform:translateY(150px)}}
 .prog{height:14px;border-radius:7px;background:var(--line);overflow:hidden;display:flex}
@@ -83,6 +89,8 @@ input{min-height:44px;border-radius:12px;border:1px solid var(--line);background
     </div>
     <div class="prog" id="prog"></div>
     <div class="legend" id="legend"></div>
+    <div id="toast" class="hide"></div>
+    <details class="dexBox"><summary>蘑菇图鉴</summary><div id="dex"></div></details>
   </div>
 
   <div class="card timer">
@@ -207,38 +215,68 @@ const todayCount=p=>p&&p.todayDate===today()?(p.todayCount||0):0;
 const colorOf=id=>id===uid?'var(--me)':'var(--pa)';
 const nameOf=id=>(players[id]&&players[id].name)||'对方';
 
-const SPOTS=[[200,252,1.15,0],[150,258,.95,1],[252,256,1,2],[112,248,.8,3],[290,249,.85,0],[178,266,.7,2],[226,268,.75,1],[78,258,.7,0],[322,260,.72,3],[136,272,.6,1],[268,274,.62,0],[98,270,.55,2],[302,272,.58,1],[200,276,.5,3]];
-const CAPS=[['#d9412f',1],['#b07a4a',0],['#e5a93a',0],['#8a5a3c',1]];
-function mush(x,y,k,c){
-  const [cap,dots]=CAPS[c];
-  let m=`<ellipse cx="${x}" cy="${y+1}" rx="${15*k}" ry="${3.5*k}" fill="#000" opacity=".15"/>`;
-  m+=`<path d="M${x-5*k} ${y} Q${x-6*k} ${y-12*k} ${x-4*k} ${y-19*k} L${x+4*k} ${y-19*k} Q${x+6*k} ${y-12*k} ${x+5*k} ${y} Z" fill="#f4e9d4"/>`;
-  m+=`<ellipse cx="${x}" cy="${y-18*k}" rx="${16*k}" ry="${3.2*k}" fill="#e6d2b0"/>`;
-  m+=`<path d="M${x-17*k} ${y-18*k} A${17*k} ${15*k} 0 0 1 ${x+17*k} ${y-18*k} Z" fill="url(#cap${c})"/>`;
-  if(dots)m+=`<circle cx="${x-7*k}" cy="${y-25*k}" r="${2.4*k}" fill="#fff" opacity=".9"/><circle cx="${x+5*k}" cy="${y-28*k}" r="${2*k}" fill="#fff" opacity=".9"/><circle cx="${x+10*k}" cy="${y-21*k}" r="${1.6*k}" fill="#fff" opacity=".9"/><circle cx="${x-1*k}" cy="${y-20*k}" r="${1.4*k}" fill="#fff" opacity=".9"/>`;
+const SP=[
+ {n:'毒蝇伞',sh:'dome',c:'#d9412f',d:'#ffffff'},
+ {n:'香菇',sh:'dome',c:'#8a5a3c',d:'#e8d5b5'},
+ {n:'鸡油菌',sh:'funnel',c:'#f0a024'},
+ {n:'牛肝菌',sh:'bolete',c:'#a0522d'},
+ {n:'羊肚菌',sh:'cone',c:'#c8a46a',d:'#7a5a30'},
+ {n:'墨汁鬼伞',sh:'bell',c:'#efeae0',d:'#8f8f8f'},
+ {n:'紫丁香蘑',sh:'dome',c:'#8e6bb0'},
+ {n:'金针菇',sh:'cluster',c:'#f1dc9a'},
+ {n:'马勃',sh:'puff',c:'#efe8d8',d:'#d8ccb4'},
+ {n:'青头菌',sh:'flat',c:'#7fa36b'},
+ {n:'粉红菇',sh:'dome',c:'#e58fa8',d:'#f8d3de'},
+ {n:'荧光小菇',sh:'glow',c:'#9be38a'}];
+const speciesFor=i=>i<SP.length?i:((i*7919+13)%97)%SP.length;
+const SPOTS=(()=>{let r=7,out=[],tries=0;const rnd=()=>(r=(r*16807)%2147483647)/2147483647;
+  while(out.length<30&&tries<5000){tries++;const x=45+rnd()*310,y=238+rnd()*44;const dx=(x-200)/165,dy=(y-262)/24;if(dx*dx+dy*dy>1)continue;if(out.some(p=>Math.hypot(p[0]-x,(p[1]-y)*1.6)<27))continue;out.push([x,y])}
+  return out})();
+function mush(x,y,k,i,uid){
+  const p=SP[i],c=p.c,d=p.d,st=`<path d="M${x-4.5*k} ${y} Q${x-5.5*k} ${y-11*k} ${x-3.5*k} ${y-18*k} L${x+3.5*k} ${y-18*k} Q${x+5.5*k} ${y-11*k} ${x+4.5*k} ${y} Z" fill="#f4e9d4"/>`;
+  const g=`url(#g${uid})`;let m=`<defs><radialGradient id="g${uid}" cx=".35" cy=".25" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".4"/><stop offset=".4" stop-color="${c}"/><stop offset="1" stop-color="${c}"/></radialGradient></defs>`;
+  m+=`<ellipse cx="${x}" cy="${y+1}" rx="${14*k}" ry="${3.2*k}" fill="#000" opacity=".15"/>`;
+  if(p.sh==='dome'){m+=st+`<ellipse cx="${x}" cy="${y-17*k}" rx="${15*k}" ry="${3*k}" fill="#e6d2b0"/><path d="M${x-16*k} ${y-17*k} A${16*k} ${14*k} 0 0 1 ${x+16*k} ${y-17*k} Z" fill="${g}"/>`;
+    if(d)m+=[[-7,-23,2.3],[5,-27,2],[10,-20,1.6],[-1,-19.5,1.3]].map(([a,b,r])=>`<circle cx="${x+a*k}" cy="${y+b*k}" r="${r*k}" fill="${d}" opacity=".9"/>`).join('');}
+  else if(p.sh==='funnel'){m+=`<path d="M${x-3.5*k} ${y} L${x-4*k} ${y-14*k} L${x+4*k} ${y-14*k} L${x+3.5*k} ${y} Z" fill="${c}" opacity=".85"/><path d="M${x-15*k} ${y-24*k} Q${x} ${y-18*k} ${x+15*k} ${y-24*k} L${x+4*k} ${y-13*k} L${x-4*k} ${y-13*k} Z" fill="${g}"/><ellipse cx="${x}" cy="${y-24*k}" rx="${15*k}" ry="${3*k}" fill="${c}"/>`;}
+  else if(p.sh==='bolete'){m+=`<path d="M${x-8*k} ${y} Q${x-10*k} ${y-10*k} ${x-5*k} ${y-17*k} L${x+5*k} ${y-17*k} Q${x+10*k} ${y-10*k} ${x+8*k} ${y} Z" fill="#e9d8b4"/><path d="M${x-15*k} ${y-15*k} Q${x-15*k} ${y-31*k} ${x} ${y-31*k} Q${x+15*k} ${y-31*k} ${x+15*k} ${y-15*k} Z" fill="${g}"/>`;}
+  else if(p.sh==='cone'){m+=`<path d="M${x-4*k} ${y} L${x-4*k} ${y-10*k} L${x+4*k} ${y-10*k} L${x+4*k} ${y} Z" fill="#f1e6cf"/><path d="M${x-8*k} ${y-9*k} Q${x-9*k} ${y-26*k} ${x} ${y-33*k} Q${x+9*k} ${y-26*k} ${x+8*k} ${y-9*k} Z" fill="${g}"/>`+[[-3,-14],[3,-17],[-2,-22],[2.5,-25],[0,-29],[-4,-19],[4,-12]].map(([a,b])=>`<ellipse cx="${x+a*k}" cy="${y+b*k}" rx="${1.6*k}" ry="${1.1*k}" fill="${d}" opacity=".7"/>`).join('');}
+  else if(p.sh==='bell'){m+=st+`<path d="M${x-8*k} ${y-14*k} Q${x-9*k} ${y-34*k} ${x} ${y-36*k} Q${x+9*k} ${y-34*k} ${x+8*k} ${y-14*k} Z" fill="${g}"/><path d="M${x-8*k} ${y-14*k} Q${x} ${y-11*k} ${x+8*k} ${y-14*k} L${x+7.5*k} ${y-19*k} L${x-7.5*k} ${y-19*k} Z" fill="${d}" opacity=".8"/>`;}
+  else if(p.sh==='cluster'){for(const [a,h,t] of [[-6,26,-.25],[0,32,0],[6,24,.25]]){const tx=x+a*k+Math.sin(t)*h*k,ty=y-h*k;m+=`<path d="M${x+a*k*.5} ${y} Q${x+a*k} ${y-h*k*.5} ${tx} ${ty}" stroke="#f6eccf" stroke-width="${2.2*k}" fill="none"/><ellipse cx="${tx}" cy="${ty}" rx="${3.6*k}" ry="${2.6*k}" fill="${g}"/>`}}
+  else if(p.sh==='puff'){m+=`<path d="M${x-12*k} ${y} Q${x-15*k} ${y-14*k} ${x} ${y-20*k} Q${x+15*k} ${y-14*k} ${x+12*k} ${y} Z" fill="${g}"/>`+[[-5,-10],[3,-13],[6,-6],[-2,-5]].map(([a,b])=>`<circle cx="${x+a*k}" cy="${y+b*k}" r="${1.2*k}" fill="${d}"/>`).join('');}
+  else if(p.sh==='flat'){m+=st+`<path d="M${x-17*k} ${y-17*k} Q${x} ${y-27*k} ${x+17*k} ${y-17*k} Q${x} ${y-14*k} ${x-17*k} ${y-17*k} Z" fill="${g}"/>`;}
+  else if(p.sh==='glow'){m+=`<circle cx="${x}" cy="${y-14*k}" r="${13*k}" fill="${c}" opacity=".25"/><path d="M${x-1.5*k} ${y} L${x-1.5*k} ${y-12*k} L${x+1.5*k} ${y-12*k} L${x+1.5*k} ${y} Z" fill="#e9ffe0"/><path d="M${x-7*k} ${y-12*k} A${7*k} ${7*k} 0 0 1 ${x+7*k} ${y-12*k} Z" fill="${g}"/>`;}
   return m;
 }
 function drawTree(total,target){
   const f=Math.min(1,total/Math.max(1,target));
-  let s='<defs>'+CAPS.map(([c],i)=>`<radialGradient id="cap${i}" cx=".35" cy=".25" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".35" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".85"/></radialGradient>`).join('')+'<linearGradient id="cl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9d3d9"/><stop offset="1" stop-color="#9aa8b1"/></linearGradient></defs>';
+  let s='<defs><linearGradient id="cl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9d3d9"/><stop offset="1" stop-color="#9aa8b1"/></linearGradient></defs>';
   s+='<g opacity=".95"><ellipse cx="170" cy="48" rx="46" ry="22" fill="url(#cl)"/><ellipse cx="215" cy="40" rx="40" ry="26" fill="url(#cl)"/><ellipse cx="250" cy="52" rx="34" ry="18" fill="url(#cl)"/><rect x="140" y="50" width="140" height="20" rx="10" fill="url(#cl)"/></g>';
   for(let i=0;i<18;i++){const x=150+i*7.5+(i%3)*2,d=((i*37)%11)/10;s+=`<line class="drop" x1="${x}" y1="74" x2="${x-3}" y2="86" stroke="#6fa8dc" stroke-width="2.2" stroke-linecap="round" style="animation-delay:${d}s"/>`;}
-  s+='<ellipse cx="200" cy="266" rx="180" ry="26" fill="#5b4330"/><ellipse cx="200" cy="260" rx="165" ry="18" fill="#6e5238"/>';
-  for(const [gx,gy] of [[40,262],[70,250],[355,256],[330,246],[120,240],[285,238],[60,272],[345,272]])s+=`<path d="M${gx} ${gy} l-4 -10 M${gx} ${gy} l1 -13 M${gx} ${gy} l5 -9" stroke="#5f9a4a" stroke-width="2" stroke-linecap="round"/>`;
-  if(total===0){
-    s+='<g fill="#d8c7a8" opacity=".8"><circle cx="190" cy="258" r="1.6"/><circle cx="204" cy="255" r="1.3"/><circle cx="214" cy="260" r="1.5"/></g><text x="200" y="200" text-anchor="middle" font-size="15" fill="currentColor" opacity=".6">完成第一个番茄钟，就会下第一场雨</text>';
-  }else{
-    const n=SPOTS.length,order=[...SPOTS].sort((a,b)=>b[2]-a[2]);
-    const shown=order.map((p,i)=>{const at=i/n*.9;if(f<at&&!(i===0))return null;const g=Math.min(1,.45+(f-at)/.22);return [...p,g]}).filter(Boolean).sort((a,b)=>a[1]-b[1]);
-    for(const [x,y,k,c,g] of shown)s+=mush(x,y,k*g*1.6,c);
+  s+='<ellipse cx="200" cy="266" rx="185" ry="28" fill="#5b4330"/><ellipse cx="200" cy="260" rx="170" ry="20" fill="#6e5238"/>';
+  for(const [gx,gy] of [[30,262],[365,258],[52,276],[350,276]])s+=`<path d="M${gx} ${gy} l-4 -10 M${gx} ${gy} l1 -13 M${gx} ${gy} l5 -9" stroke="#5f9a4a" stroke-width="2" stroke-linecap="round"/>`;
+  if(total===0){s+='<text x="200" y="200" text-anchor="middle" font-size="15" fill="currentColor" opacity=".6">完成第一个番茄钟，就会下第一场雨</text>';}
+  else{
+    const n=SPOTS.length,start=Math.max(0,total-n),k=1.1+.35*f,list=[];
+    for(let i=start;i<total;i++){const [x,y]=SPOTS[i%n];list.push([x,y,i])}
+    list.sort((a,b)=>a[1]-b[1]);
+    for(const [x,y,i] of list)s+=mush(x,y,k*(.8+(y-238)/44*.35),speciesFor(i),i);
     if(f>=1)s+='<text x="200" y="118" text-anchor="middle" font-size="18" font-weight="800" fill="var(--me)">蘑菇圈完成！</text>';
   }
   $('#tree').innerHTML=s;
-  const st=total===0?'还只是孢子':f<.15?'冒出第一朵':f<.5?'蘑菇渐渐多了':f<1?'长成一小片':'蘑菇圈完成';
-  $('#stage').textContent=st+' · '+Math.round(f*100)+'%';
+  const un=Math.min(total,SP.length);
+  $('#stage').textContent='已解锁 '+un+' / '+SP.length+' 种蘑菇';
+  $('#dex').innerHTML=SP.map((p,i)=>i<un?`<div class="dx"><svg viewBox="0 0 40 44">${mush(20,40,1,i,'d'+i)}</svg><span>${p.n}</span></div>`:`<div class="dx lock"><svg viewBox="0 0 40 44"><text x="20" y="30" text-anchor="middle" font-size="20" fill="currentColor" opacity=".35">?</text></svg><span>未解锁</span></div>`).join('');
 }
-let lastTotal=null,rainT=0;
+let lastTotal=null,rainT=0,toastT=0;
 function rain(ms){const t=$('#tree');t.classList.add('rain');clearTimeout(rainT);rainT=setTimeout(()=>t.classList.remove('rain'),ms)}
+function newGrowth(prev,total){
+  rain(4000);
+  const fresh=[];for(let i=prev;i<total;i++)if(i<SP.length)fresh.push(SP[i].n);
+  const last=SP[speciesFor(total-1)].n;
+  $('#toast').textContent=fresh.length?'新品种解锁：'+fresh.join('、')+'！':'雨后长出了一朵'+last;
+  $('#toast').classList.remove('hide');clearTimeout(toastT);toastT=setTimeout(()=>$('#toast').classList.add('hide'),7000);
+}
 
 function render(){
   const ids=Object.keys(players).sort((a,b)=>a===uid?-1:b===uid?1:0);
@@ -246,7 +284,7 @@ function render(){
   const tgt=meta.target||100;
   $('#total').textContent=total;
   $('#ofTarget').textContent='/ '+tgt+' 场雨';
-  if(lastTotal!==null&&total>lastTotal)rain(4000);lastTotal=total;
+  if(lastTotal!==null&&total>lastTotal)newGrowth(lastTotal,total);lastTotal=total;
   $('#goalLine').textContent=meta.reward?('下满 '+tgt+' 场雨：'+meta.reward):'';
   drawTree(total,tgt);
   $('#prog').innerHTML=ids.map(id=>`<i style="width:${Math.min(100,(players[id].count||0)/tgt*100)}%;background:${colorOf(id)}"></i>`).join('');
