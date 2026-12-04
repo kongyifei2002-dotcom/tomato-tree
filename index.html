@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一起种番茄树</title>
+<style>
+/* VOICE: warm, encouraging, quiet — a shared study desk at dawn
+   IDEA: a garden plot two people tend at different hours
+   PICTURE: one tree that grows with every tomato either person finishes
+   COLOUR+TYPE: leaf green ground, deep forest ink, tomato red (me) + sky blue (partner); Nunito + system CJK
+   LAYOUT: tree + timer side by side above 860px, stacked below; partner cards, then log */
+:root{color-scheme:light dark;--bg:light-dark(#eef4e8,#0f1a13);--card:light-dark(#ffffff,#18261c);--ink:light-dark(#1b2a1e,#e4eee1);--mute:light-dark(#5d6f60,#9db3a0);--line:light-dark(#d5e2cf,#2a3d2f);--me:#e5483d;--pa:#3f88d8;--leaf:light-dark(#3f9a4a,#4fae5a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.1;margin:0;text-wrap:balance}
+h2{font-size:20px;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}
+button,input{font:inherit;font-size:16px}
+button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 16px;cursor:pointer;font-weight:600}
+button.pri{background:var(--me);border-color:var(--me);color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid var(--pa);outline-offset:2px}
+input{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;width:100%}
+.mute{color:var(--mute);font-size:14px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;padding-bottom:0}
+#banner{background:var(--pa);color:#fff;border-radius:14px;padding:12px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between;margin-top:14px}
+#banner button{background:#fff;color:var(--pa);border:0;min-height:36px}
+#status{margin-top:10px}
+</style>
+<header class="band top">
+  <div>
+    <h1>一起种番茄树</h1>
+    <div class="mute">各自在方便的时间专注，每完成一个番茄，树就长大一点。</div>
+  </div>
+  <div class="mute" id="goalLine"></div>
+</header>
+<div class="band" style="padding-top:0;padding-bottom:0">
+  <div id="banner" class="hide"><span id="bannerTxt"></span><button id="bannerOk">知道啦</button></div>
+  <div id="status" class="mute">正在连接…</div>
+  <div id="share" class="card hide" style="margin-top:14px">
+    <b>把这个链接发给对方</b>，TA 打开后起个名字就能加入。链接里带着你们的房间码，别发到公开的地方。
+    <div class="row" style="justify-content:flex-start;margin-top:10px"><input id="shareUrl" readonly style="flex:1 1 240px"><button id="copy">复制链接</button></div>
+  </div>
+</div>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:stretch}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.treeBox{display:flex;flex-direction:column;gap:12px}
+#tree{width:100%;height:auto;display:block;aspect-ratio:4/3}
+.prog{height:14px;border-radius:7px;background:var(--line);overflow:hidden;display:flex}
+.prog i{display:block;height:100%;transition:width .6s}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:14px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.big{font-size:clamp(28px,4vw,40px);font-weight:800;line-height:1}
+.timer{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+.ring{width:min(260px,70vw);aspect-ratio:1;position:relative}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .t{position:absolute;inset:0;display:grid;place-content:center}
+#clock{font-size:clamp(40px,7vw,56px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
+#arc{transition:stroke-dashoffset 1s linear}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;width:100%}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+<section class="band main">
+  <div class="card treeBox">
+    <svg id="tree" viewBox="0 0 400 300" role="img" aria-label="共同的番茄树"></svg>
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap">
+      <div><span class="big" id="total">0</span> <span class="mute" id="ofTarget">/ 100 个番茄</span></div>
+      <div class="mute" id="stage"></div>
+    </div>
+    <div class="prog" id="prog"></div>
+    <div class="legend" id="legend"></div>
+  </div>
+
+  <div class="card timer">
+    <div id="join" class="hide" style="width:100%;text-align:left">
+      <div id="noRoom">
+        <h2>先建一个房间</h2>
+        <p class="mute" style="margin-top:0">房间是你们两个人共用的。建好后把链接发给对方就行。</p>
+        <button class="pri" id="mkRoom">创建我们的房间</button>
+      </div>
+      <div id="pick" class="hide">
+        <h2>先起个名字</h2>
+        <p class="mute" style="margin-top:0">对方会看到这个名字。</p>
+        <form id="joinF" class="row" style="justify-content:flex-start">
+          <input id="nameIn" maxlength="12" placeholder="比如 Phoebe" style="flex:1 1 160px" required>
+          <button class="pri">加入</button>
+        </form>
+        <div id="claim"></div>
+      </div>
+    </div>
+    <div id="timerUI" style="width:100%" class="timer">
+      <div class="row seg" id="lens">
+        <button data-m="25" aria-pressed="true">25 分钟</button>
+        <button data-m="50" aria-pressed="false">50 分钟</button>
+        <button data-m="15" aria-pressed="false">15 分钟</button>
+      </div>
+      <div class="ring">
+        <svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="90" fill="none" stroke="var(--line)" stroke-width="12"/><circle id="arc" cx="100" cy="100" r="90" fill="none" stroke="var(--me)" stroke-width="12" stroke-linecap="round" stroke-dasharray="565.5" stroke-dashoffset="0"/></svg>
+        <div class="t"><div id="clock">25:00</div><div class="mute" id="phase">准备开始</div></div>
+      </div>
+      <input id="task" maxlength="40" placeholder="这个番茄要做什么？">
+      <div class="row">
+        <button class="pri" id="go">开始专注</button>
+        <button id="stop" class="hide">放弃这个番茄</button>
+        <button id="rest" class="hide">休息 5 分钟</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+.people{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:20px}
+.p{border-left:6px solid var(--c)}
+.p h3{margin:0 0 4px;font-size:20px}
+.stats{display:flex;gap:22px;flex-wrap:wrap;margin:10px 0}
+.stats b{display:block;font-size:26px;line-height:1.1}
+.live{color:var(--c);font-weight:700}
+</style>
+<section class="band" style="padding-top:0">
+  <div class="people" id="people"></div>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+#log{list-style:none;margin:0;padding:0}
+#log li{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line);align-items:baseline}
+#log li:first-child{border-top:0}
+#log .w{white-space:nowrap;color:var(--mute);font-size:14px;margin-left:auto}
+form.stack{display:flex;flex-direction:column;gap:10px}
+label{font-size:14px;color:var(--mute)}
+</style>
+<section class="band two" style="padding-top:0">
+  <div class="card"><h2>最近完成</h2><ul id="log"></ul></div>
+  <div class="card">
+    <h2>共同目标</h2>
+    <form class="stack" id="goalF">
+      <label for="tgt">种满多少个番茄</label>
+      <input id="tgt" type="number" min="10" max="2000" step="10" value="100">
+      <label for="rew">达成后的奖励</label>
+      <input id="rew" maxlength="40" placeholder="比如：一起吃顿火锅">
+      <button>保存目标</button>
+      <span class="mute" id="goalMsg"></span>
+    </form>
+    <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+    <form class="stack" id="renF">
+      <label for="ren">我的名字</label>
+      <input id="ren" maxlength="12">
+      <button>改名</button>
+    </form>
+  </div>
+</section>
+
+<script>
+{
+const SB_URL='https://oianuxxettqiacyjbsbz.supabase.co';
+const SB_KEY='sb_publishable_dCbKc7m5jnJg3mAJd-ec1g_K87kvCAY';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const ago=t=>{if(!t)return '还没开始';const m=Math.round((Date.now()-t)/60000);if(m<1)return '刚刚';if(m<60)return m+' 分钟前';const h=Math.round(m/60);if(h<24)return h+' 小时前';return Math.round(h/24)+' 天前'};
+const hm=t=>{const d=new Date(t);return (d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const rid=n=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return Array.from(a,b=>'abcdefghijkmnpqrstuvwxyz23456789'[b%32]).join('')};
+const C=565.5;
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+let room=(location.hash.match(/^#r([a-z0-9]{10,64})$/)||[])[1]||store.get('tt-room','');
+if(room&&location.hash!=='#r'+room)history.replaceState(null,'','#r'+room);
+let uid=store.get('tt-pid-'+room,'');
+let players={},meta={target:100,reward:''},pokes={},audio=null,loaded=false,roomMissing=false;
+let T=store.get('tt-timer',{mode:'idle',end:0,len:25,task:''});
+
+async function rpc(fn,args){
+  const h={'Content-Type':'application/json','apikey':SB_KEY};
+  if(SB_KEY.startsWith('eyJ'))h.Authorization='Bearer '+SB_KEY;
+  const r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify(args)});
+  if(!r.ok)throw new Error(fn+' '+r.status);
+  const t=await r.text();return t?JSON.parse(t):null;
+}
+async function load(){
+  if(!room)return;
+  try{
+    const d=await rpc('tt_get',{p_room:room});
+    loaded=true;
+    if(!d){roomMissing=true;$('#status').textContent='找不到这个房间，可能链接不完整。可以让对方重新发一次，或者新建一个房间。';render();return}
+    roomMissing=false;players=d.players||{};meta={target:100,reward:'',...(d.goal||{})};pokes=d.pokes||{};
+    $('#status').textContent='';render();
+  }catch(e){$('#status').textContent='暂时连不上服务器，网络恢复后会自动同步。'}
+}
+
+const me=()=>players[uid];
+const todayCount=p=>p&&p.todayDate===today()?(p.todayCount||0):0;
+const colorOf=id=>id===uid?'var(--me)':'var(--pa)';
+const nameOf=id=>(players[id]&&players[id].name)||'对方';
+
+function drawTree(total,target){
+  const f=Math.min(1,total/Math.max(1,target));
+  let s='<defs><radialGradient id="lf" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#8fd27a"/><stop offset="1" stop-color="#2f7d3a"/></radialGradient><radialGradient id="tm" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ff8a7a"/><stop offset="1" stop-color="#c62f26"/></radialGradient></defs>';
+  s+='<ellipse cx="200" cy="268" rx="170" ry="22" fill="#7a5a3a" opacity=".85"/><ellipse cx="200" cy="262" rx="150" ry="14" fill="#9b7650"/>';
+  const bx=200,by=262;
+  if(total===0){s+='<ellipse cx="200" cy="256" rx="9" ry="6" fill="#5b3b22"/><text x="200" y="215" text-anchor="middle" font-size="15" fill="currentColor" opacity=".6">完成第一个番茄，种子就会发芽</text>';}
+  else if(f<.1){const h=18+f*180;s+=`<path d="M${bx} ${by} q-3 ${-h/2} 0 ${-h}" stroke="#4a8a3a" stroke-width="4" fill="none" stroke-linecap="round"/><ellipse cx="${bx-12}" cy="${by-h}" rx="13" ry="6" fill="url(#lf)" transform="rotate(-25 ${bx-12} ${by-h})"/><ellipse cx="${bx+12}" cy="${by-h}" rx="13" ry="6" fill="url(#lf)" transform="rotate(25 ${bx+12} ${by-h})"/>`;}
+  else{
+    const h=50+f*120,w=6+f*14,R=28+f*62,ty=by-h;
+    s+=`<path d="M${bx-w/2} ${by} L${bx-w/3} ${ty+R*.3} L${bx+w/3} ${ty+R*.3} L${bx+w/2} ${by} Z" fill="#6b4428"/>`;
+    const blobs=[[0,-.35,1],[-.55,.05,.75],[.55,.05,.75],[-.3,.35,.7],[.3,.35,.7],[0,.1,.85]];
+    for(const [dx,dy,k] of blobs)s+=`<circle cx="${bx+dx*R}" cy="${ty+dy*R}" r="${R*k*.62}" fill="url(#lf)"/>`;
+    const spots=[[-.4,-.2],[.35,-.3],[.05,.15],[-.6,.25],[.6,.2],[-.15,-.55],[.25,.45],[-.35,.5],[.5,-.05],[0,-.15]];
+    const n=Math.max(0,Math.min(10,Math.floor((f-.4)/.6*10)));
+    for(let i=0;i<n;i++){const [dx,dy]=spots[i];const x=bx+dx*R,y=ty+dy*R;s+=`<circle cx="${x}" cy="${y}" r="${5+f*4}" fill="url(#tm)"/><path d="M${x-3} ${y-5-f*3} l3 2 l3 -2" stroke="#2f7d3a" stroke-width="2" fill="none"/>`;}
+    if(f>=1)s+=`<text x="200" y="28" text-anchor="middle" font-size="18" font-weight="800" fill="var(--me)">目标达成！</text>`;
+  }
+  $('#tree').innerHTML=s;
+  const st=total===0?'还是一颗种子':f<.1?'发芽了':f<.4?'正在长高':f<1?'开始结番茄':'满树番茄';
+  $('#stage').textContent=st+' · '+Math.round(f*100)+'%';
+}
+
+function render(){
+  const ids=Object.keys(players).sort((a,b)=>a===uid?-1:b===uid?1:0);
+  const total=ids.reduce((n,id)=>n+(players[id].count||0),0);
+  const tgt=meta.target||100;
+  $('#total').textContent=total;
+  $('#ofTarget').textContent='/ '+tgt+' 个番茄';
+  $('#goalLine').textContent=meta.reward?('种满 '+tgt+' 个：'+meta.reward):'';
+  drawTree(total,tgt);
+  $('#prog').innerHTML=ids.map(id=>`<i style="width:${Math.min(100,(players[id].count||0)/tgt*100)}%;background:${colorOf(id)}"></i>`).join('');
+  $('#legend').innerHTML=ids.map(id=>`<span><span class="dot" style="background:${colorOf(id)}"></span>${esc(nameOf(id))}${id===uid?'（我）':''} ${players[id].count||0} 个</span>`).join('');
+  const now=Date.now();
+  $('#people').innerHTML=ids.length?ids.map(id=>{const p=players[id];const live=p.focusUntil>now;
+    return `<div class="card p" style="--c:${colorOf(id)}"><h3>${esc(nameOf(id))}${id===uid?'（我）':''}</h3>
+    <div class="${live?'live':'mute'}">${live?'专注中'+(p.task?'：'+esc(p.task):'')+' · 还剩 '+Math.ceil((p.focusUntil-now)/60000)+' 分钟':'上次完成：'+ago(p.lastAt)}</div>
+    <div class="stats"><div><b>${todayCount(p)}</b><span class="mute">今天</span></div><div><b>${p.count||0}</b><span class="mute">累计番茄</span></div><div><b>${Math.round((p.minutes||0)/60*10)/10}</b><span class="mute">小时</span></div></div>
+    ${id!==uid&&me()?`<button data-poke="${esc(id)}">戳一下 TA</button>`:''}</div>`}).join(''):'';
+  if(room&&me()&&ids.length===1)$('#people').insertAdjacentHTML('beforeend','<div class="card mute">还在等另一个人加入。把上面的链接发给 TA，TA 起个名字就会出现在这里。</div>');
+  const log=ids.flatMap(id=>(players[id].log||[]).map(e=>({...e,id}))).sort((a,b)=>b.at-a.at).slice(0,15);
+  $('#log').innerHTML=log.length?log.map(e=>`<li><span class="dot" style="background:${colorOf(e.id)}"></span><span><b>${esc(nameOf(e.id))}</b> ${esc(e.task||'专注')} · ${Number(e.min)||0} 分钟</span><span class="w">${hm(e.at)}</span></li>`).join(''):'<li class="mute">还没有记录</li>';
+  const m=me();
+  const needRoom=!room||roomMissing;
+  $('#join').classList.toggle('hide',!!m&&!needRoom);
+  $('#noRoom').classList.toggle('hide',!needRoom);
+  $('#pick').classList.toggle('hide',needRoom||!loaded||!!m);
+  $('#timerUI').classList.toggle('hide',!m||needRoom);
+  const others=ids.filter(id=>id!==uid);
+  $('#claim').innerHTML=!m&&others.length?'<p class="mute" style="margin:14px 0 6px">在别的设备上加入过？直接选自己：</p><div class="row" style="justify-content:flex-start">'+others.map(id=>`<button data-claim="${esc(id)}">我是 ${esc(nameOf(id))}</button>`).join('')+'</div>':'';
+  $('#share').classList.toggle('hide',!(room&&!roomMissing&&m&&ids.length<2));
+  $('#shareUrl').value=location.origin+location.pathname+'#r'+room;
+  if(m&&document.activeElement!==$('#ren'))$('#ren').value=m.name||'';
+  if(document.activeElement!==$('#tgt'))$('#tgt').value=tgt;
+  if(document.activeElement!==$('#rew'))$('#rew').value=meta.reward||'';
+  showPoke();
+}
+
+function showPoke(){
+  const pk=uid&&pokes[uid];const seen=store.get('tt-poke-seen',0);
+  const ok=pk&&pk.at>seen;
+  $('#banner').classList.toggle('hide',!ok);
+  if(ok)$('#bannerTxt').textContent=nameOf(pk.from)+' 戳了你一下（'+ago(pk.at)+'）：该专注啦！';
+}
+
+async function saveMe(patch){
+  const m=me();if(!m)return;
+  const next={...m,...patch};players[uid]=next;render();
+  try{await rpc('tt_save',{p_room:room,p_pid:uid,p_data:next})}catch(e){$('#status').textContent='保存失败，请检查网络后再试。'}
+}
+
+function setLen(m){T.len=m;document.querySelectorAll('#lens button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.m===m)));paint()}
+function paint(){
+  const now=Date.now();
+  const running=T.mode==='focus'||T.mode==='break';
+  const total=(T.mode==='break'?5:T.len)*60000;
+  const left=running?Math.max(0,T.end-now):(T.mode==='done'?0:total);
+  const mm=Math.floor(left/60000),ss=Math.floor(left%60000/1000);
+  const txt=String(mm).padStart(2,'0')+':'+String(ss).padStart(2,'0');
+  $('#clock').textContent=txt;
+  $('#arc').style.stroke=T.mode==='break'?'var(--leaf)':'var(--me)';
+  $('#arc').setAttribute('stroke-dashoffset',String(C*(1-left/total)));
+  $('#phase').textContent={idle:'准备开始',focus:T.task?'专注：'+T.task:'专注中',break:'休息一下',done:'完成一个番茄！'}[T.mode];
+  $('#go').classList.toggle('hide',running);
+  $('#go').textContent=T.mode==='done'?'再来一个':'开始专注';
+  $('#stop').classList.toggle('hide',!running);
+  $('#stop').textContent=T.mode==='break'?'结束休息':'放弃这个番茄';
+  $('#rest').classList.toggle('hide',T.mode!=='done');
+  $('#lens').classList.toggle('hide',running);
+  $('#task').disabled=running;
+  document.title=running?txt+' · 一起种番茄树':'一起种番茄树';
+}
+function beep(){try{if(!audio)return;const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=880;g.gain.setValueAtTime(.25,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+1.2);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+1.2)}catch(e){}}
+
+async function finishFocus(){
+  T={...T,mode:'done'};store.set('tt-timer',T);paint();beep();
+  await load();
+  const m=me();if(!m)return;
+  const t=today(),at=Date.now();
+  await saveMe({count:(m.count||0)+1,minutes:(m.minutes||0)+T.len,todayDate:t,todayCount:(m.todayDate===t?(m.todayCount||0):0)+1,lastAt:at,focusUntil:0,log:[{at,task:T.task,min:T.len},...(m.log||[])].slice(0,40)});
+}
+setInterval(()=>{
+  if((T.mode==='focus'||T.mode==='break')&&Date.now()>=T.end){
+    if(T.mode==='focus')finishFocus();else{T={...T,mode:'idle'};store.set('tt-timer',T);beep();paint()}
+  }else if(T.mode==='focus'||T.mode==='break')paint();
+},1000);
+setInterval(()=>{if(room&&!document.hidden)load()},15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+
+document.querySelectorAll('#lens button').forEach(b=>b.addEventListener('click',()=>setLen(+b.dataset.m)));
+$('#go').addEventListener('click',()=>{
+  try{audio=audio||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
+  T={mode:'focus',len:T.len,task:$('#task').value.trim(),end:Date.now()+T.len*60000};store.set('tt-timer',T);paint();
+  saveMe({focusUntil:T.end,task:T.task});
+});
+$('#stop').addEventListener('click',()=>{const wasFocus=T.mode==='focus';T={...T,mode:'idle'};store.set('tt-timer',T);paint();if(wasFocus)saveMe({focusUntil:0})});
+$('#rest').addEventListener('click',()=>{T={...T,mode:'break',end:Date.now()+5*60000};store.set('tt-timer',T);paint()});
+$('#bannerOk').addEventListener('click',()=>{const pk=uid&&pokes[uid];store.set('tt-poke-seen',pk?pk.at:Date.now());showPoke()});
+$('#copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#shareUrl').value);$('#copy').textContent='已复制'}catch(e){$('#shareUrl').select();$('#copy').textContent='请手动复制'}});
+$('#people').addEventListener('click',async e=>{const b=e.target.closest('[data-poke]');if(!b)return;b.disabled=true;
+  try{await rpc('tt_poke',{p_room:room,p_to:b.dataset.poke,p_from:uid});b.textContent='已经戳过了'}catch(err){b.textContent='没戳到，再试一次';b.disabled=false}});
+$('#claim').addEventListener('click',e=>{const b=e.target.closest('[data-claim]');if(!b)return;uid=b.dataset.claim;store.set('tt-pid-'+room,uid);render()});
+$('#mkRoom').addEventListener('click',async()=>{const b=$('#mkRoom');b.disabled=true;
+  const r=rid(16);
+  try{await rpc('tt_create',{p_room:r});room=r;roomMissing=false;store.set('tt-room',r);history.replaceState(null,'','#r'+r);uid='';await load()}catch(e){$('#status').textContent='创建失败，请检查网络后再试。'}
+  b.disabled=false});
+$('#joinF').addEventListener('submit',async e=>{e.preventDefault();const n=$('#nameIn').value.trim();if(!n)return;
+  const id=rid(12);const data={name:n,count:0,minutes:0,todayDate:today(),todayCount:0,lastAt:0,focusUntil:0,task:'',log:[]};
+  try{await rpc('tt_save',{p_room:room,p_pid:id,p_data:data});uid=id;store.set('tt-pid-'+room,id);store.set('tt-room',room);players[id]=data;render()}catch(err){$('#status').textContent='加入失败，请检查网络后再试。'}});
+$('#renF').addEventListener('submit',e=>{e.preventDefault();const n=$('#ren').value.trim();if(n)saveMe({name:n})});
+$('#goalF').addEventListener('submit',async e=>{e.preventDefault();if(!room)return;
+  const target=Math.max(10,Math.min(2000,parseInt($('#tgt').value,10)||100));
+  try{await rpc('tt_goal',{p_room:room,p_target:target,p_reward:$('#rew').value.trim()});$('#goalMsg').textContent='已保存';load()}catch(err){$('#goalMsg').textContent='保存失败'}});
+window.addEventListener('hashchange',()=>{const m=location.hash.match(/^#r([a-z0-9]{10,64})$/);if(m&&m[1]!==room){room=m[1];uid=store.get('tt-pid-'+room,'');store.set('tt-room',room);load()}});
+
+setLen(T.len||25);paint();drawTree(0,100);
+if(room){load()}else{loaded=true;$('#status').textContent='';render()}
+}
+
+</script>
+</body>
+</html>
